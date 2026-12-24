@@ -40,3 +40,4 @@
 - [架空会議での記入例と確認項目](examples/sample.md)
 - [照合の出力例と手動確認手順](examples/review.md)
 - [社内用と顧客共有用の実行結果を比較する](examples/validation.md)
+- [架空の会議4件で6形式を照合する（入力・出力・判定条件）](examples/synthetic-checks.md)
