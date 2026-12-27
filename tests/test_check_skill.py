@@ -78,7 +78,64 @@ class PackageTest(unittest.TestCase):
         self.check(SKILL + "[別](../other.md)\n", error="out-of-package")
         self.check(formats=FORMATS + "[別](bad.md)\n", error="bad.md")
 
+    def test_link_syntax(self):
+        for example in ("!" + LINK, "\\" + LINK, f"``{LINK}``"):
+            with self.subTest(example=example):
+                self.check(SKILL.replace(LINK, example), error="missing link")
+        for title in ('"使い方 (例)"', "'選び方'", "(例)"):
+            with self.subTest(title=title):
+                self.check(SKILL.replace(LINK, LINK[:-1] + " " + title + ")"))
+        for valid in (
+            SKILL.replace(LINK, "[選択](<references/formats.md#用途別の選び方>)"),
+            SKILL + "![例](missing.png) \\[例](missing.md)\n",
+            SKILL.replace(LINK, "\\!" + LINK),
+            SKILL.replace(LINK, "\\\\" + LINK),
+        ):
+            with self.subTest(valid=valid):
+                self.check(valid)
+        self.check(SKILL + '[別](bad.md "タイトル")\n', error="bad.md")
+
+    def test_fences(self):
+        prefix = FORMATS.split("## 第6形式")[0]
+        for marker, other in (("`", "~"), ("~", "`")):
+            start = marker * 4 + "markdown\n"
+            end = marker * 5 + "  \n"
+            hidden = start + marker * 3 + "\n" + other * 4 + "\n" + marker * 4 + " text\n"
+            with self.subTest(marker=marker, case="hidden link"):
+                self.check(SKILL.replace(LINK, hidden + LINK + "\n" + end), error="missing link")
+            with self.subTest(marker=marker, case="longer close"):
+                self.check(SKILL.replace(LINK, start + "[例](missing.md)\n" + end + LINK))
+            example = start + "## 第6形式：例6\n"
+            with self.subTest(marker=marker, case="hidden heading"):
+                self.check(formats=prefix + example + end, error="template headings")
+            with self.subTest(marker=marker, case="unclosed"):
+                self.check(formats=prefix + example, error="template headings")
+
+    def test_selection_table_structure(self):
+        for old, new in (
+            ("| 用途 | 形式 |\n", ""),
+            ("| --- | --- |\n", ""),
+            ("| --- | --- |", "| --- | x |"),
+            ("| --- | --- |", "- | -"),
+            ("| 用途 | 形式 |", "> 用途 | 形式 |"),
+            ("| 例6 |", "    | 例6 |"),
+            ("| --- | --- |", "| --- | --- | --- |"),
+            ("| 例6 |", "\n| 例6 |"),
+            ("| 例6 |", "本文\n| 例6 |"),
+            ("第6形式 |", "第6形式 |\n| 追加 | 第5形式"),
+            ("第6形式 |", "第6形式 |\n| 追加 | 第7形式 | 余分 |"),
+        ):
+            with self.subTest(old=old, new=new):
+                self.check(formats=FORMATS.replace(old, new), error="selection table")
+        aligned = FORMATS.replace("| --- | --- |", "| :--- | ---: |")
+        with self.subTest(case="alignment and escaped pipe"):
+            self.check(formats=aligned.replace("| 例6 | 第6形式 |", r"例6\|補足 | 第6形式"))
+        with self.subTest(case="trailing spaces"):
+            self.check(formats=FORMATS.replace("選び方\n", "選び方  \n"))
+
     def test_six_formats(self):
+        with self.subTest(case="inline code in heading"):
+            self.check(formats=FORMATS.replace("第6形式：例6", "第6形式：`例6`"))
         self.check(formats=FORMATS.replace("第6形式 |", "第5形式 |"), error="selection table")
         self.check(formats=FORMATS.replace("第6形式：", "第5形式："), error="template headings")
         self.check(formats=FORMATS + "## 第7形式：例\n", error="template headings")
